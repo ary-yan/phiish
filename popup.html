@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css?v=2">
+</head>
+<body>
+  
+  <div class="header">
+    <div class="brand">
+      <div class="ping-dot"></div>
+      <h1>PHISH<span class="highlight">GUARD</span></h1>
+    </div>
+    <span class="badge">SOC ENGINE v1.0</span>
+  </div>
+
+  <div class="section">
+    <p class="label">Target Signature</p>
+    <div class="url-box">
+      <p id="current-url"></p>
+    </div>
+  </div>
+
+  <button id="scan-btn">Initiate Active Scan</button>
+
+  <div id="results" class="hidden">
+    
+    <div id="verdict-card" class="card">
+      <div>
+        <p class="label">Final Verdict</p>
+        <p id="res-status" class="verdict-text"></p>
+      </div>
+      <div class="text-right">
+        <p class="label">Confidence</p>
+        <p id="res-confidence" class="confidence-text"></p>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card sub-card">
+        <p class="label">ML Classification</p>
+        <p id="res-category" class="value capitalize"></p>
+        <p id="res-reason" class="sub-value warning"></p>
+      </div>
+      <div class="card sub-card">
+        <p class="label">Live Threat Intel</p>
+        <div class="flex-between"><span class="sub-label">VirusTotal:</span> <span id="vt-votes"></span></div>
+        <div class="flex-between"><span class="sub-label">URLhaus:</span> <span id="urlhaus-status"></span></div>
+      </div>
+    </div>
+
+    <div class="card sub-card flex-between items-center mt-3">
+      <div>
+        <p class="label">WHOIS Registrar</p>
+        <p id="whois-registrar" class="value-small truncate"></p>
+      </div>
+      <div class="text-right">
+        <p class="label">Domain Root</p>
+        <p id="root-domain" class="value-small"></p>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
