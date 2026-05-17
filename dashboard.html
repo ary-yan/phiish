@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishGuard — SOC Analyst Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #07090f;
+      --bg1:      #0c1120;
+      --bg2:      #101828;
+      --border:   #1a2540;
+      --border2:  #243050;
+      --text:     #c8d8f0;
+      --muted:    #4a6080;
+      --dim:      #2a3a55;
+      --cyan:     #06b6d4;
+      --cyan-dim: #0e3a4a;
+      --red:      #ef4444;
+      --red-dim:  #2d0a0a;
+      --red-mid:  #5c1a1a;
+      --green:    #22c55e;
+      --green-dim:#0a1f0f;
+      --green-mid:#1a5c35;
+      --amber:    #f59e0b;
+      --amber-dim:#1f1000;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+    /* ── Header ── */
+    .hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px; margin-bottom: 24px;
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .pulse {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--cyan);
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
+    .logo-text { font-size: 18px; font-weight: 700; letter-spacing: 3px; color: #e8f4ff; }
+    .logo-text span { color: var(--cyan); }
+    .logo-sub { font-size: 10px; color: var(--muted); letter-spacing: 2px; margin-top: 2px; }
+    .hdr-right { display: flex; gap: 10px; align-items: center; }
+    .chip {
+      font-size: 10px; letter-spacing: 1.5px; padding: 4px 10px;
+      border-radius: 4px; border: 1px solid var(--border2); color: var(--muted);
+    }
+    .chip-live   { background: #0a1f12; border-color: var(--green-mid); color: var(--green); }
+    .chip-dead   { background: var(--red-dim); border-color: var(--red-mid); color: var(--red); }
+    .chip-btn    { cursor: pointer; }
+    .chip-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* ── Metrics ── */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .met {
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .met-lbl { font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+    .met-val { font-size: 26px; font-weight: 700; color: #e8f4ff; }
+    .met-sub { font-size: 10px; color: var(--dim); margin-top: 4px; }
+    .met-red   .met-val { color: var(--red); }
+    .met-green .met-val { color: var(--green); }
+    .met-amber .met-val { color: var(--amber); }
+    .met-cyan  .met-val { color: var(--cyan); }
+
+    /* ── Grid layouts ── */
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .row3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .panel-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 14px;
+    }
+    .panel-title { font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+    .panel-action {
+      font-size: 10px; color: var(--cyan); background: none;
+      border: none; font-family: inherit; cursor: pointer; letter-spacing: 1px;
+    }
+    .panel-action:hover { color: #22d3ee; }
+
+    /* ── Scan input ── */
+    .scan-wrap { background: var(--bg1); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+    .scan-row { display: flex; gap: 10px; align-items: center; }
+    .scan-field {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #a5f3fc;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .scan-field:focus { border-color: var(--cyan); }
+    .scan-field::placeholder { color: var(--dim); }
+    .scan-btn {
+      background: #0e7490; color: #e0f7fa;
+      border: none; padding: 10px 20px;
+      border-radius: 6px; font-size: 11px;
+      font-weight: 700; letter-spacing: 2px;
+      cursor: pointer; font-family: inherit;
+      white-space: nowrap; transition: background .2s;
+    }
+    .scan-btn:hover   { background: #0891b2; }
+    .scan-btn:disabled { background: var(--bg2); color: var(--dim); cursor: not-allowed; }
+
+    /* ── Result box ── */
+    .result-box {
+      margin-top: 14px; border-radius: 6px;
+      padding: 14px 16px; border: 1px solid var(--border);
+      display: none;
+    }
+    .result-box.mal { background: var(--red-dim);   border-color: var(--red-mid); }
+    .result-box.ben { background: var(--green-dim); border-color: var(--green-mid); }
+    .res-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .res-verdict { font-size: 26px; font-weight: 700; letter-spacing: 3px; }
+    .res-verdict.mal { color: var(--red); }
+    .res-verdict.ben { color: var(--green); }
+    .res-conf-lbl { font-size: 9px; color: var(--muted); letter-spacing: 1px; margin-bottom: 3px; }
+    .res-conf-val { font-size: 22px; font-weight: 700; color: #e8f4ff; text-align: right; }
+    .res-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .res-item { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; }
+    .res-item-lbl { font-size: 9px; color: var(--muted); letter-spacing: 1px; margin-bottom: 3px; }
+    .res-item-val { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .res-rule {
+      background: var(--bg); border-left: 3px solid var(--amber);
+      padding: 8px 12px; font-size: 11px; color: var(--amber); border-radius: 0 4px 4px 0;
+    }
+
+    /* ── History rows ── */
+    .hist-empty { text-align: center; padding: 24px; color: var(--dim); font-size: 11px; letter-spacing: 1px; }
+    .hist-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .hist-row:last-child { border-bottom: none; }
+    .hist-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .hist-url { flex: 1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .src-tag {
+      font-size: 9px; padding: 2px 7px; border-radius: 3px;
+      letter-spacing: 1.5px; font-weight: 700; flex-shrink: 0;
+    }
+    .src-ext  { background: var(--cyan-dim); color: var(--cyan); border: 1px solid #0e5a7a; }
+    .src-dash { background: #1a1a2e; color: #7a7aaa; border: 1px solid #2a2a4a; }
+    .verdict-tag {
+      font-size: 9px; padding: 2px 7px; border-radius: 3px;
+      letter-spacing: 1px; font-weight: 700; flex-shrink: 0;
+    }
+    .v-mal { background: #2d0a0a; color: var(--red);   border: 1px solid var(--red-mid); }
+    .v-ben { background: #0a2010; color: var(--green); border: 1px solid var(--green-mid); }
+    .hist-conf { font-size: 10px; color: var(--dim); min-width: 42px; text-align: right; }
+    .hist-time { font-size: 10px; color: var(--dim); min-width: 56px; text-align: right; }
+
+    /* ── Rule bars ── */
+    .rule-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 11px; }
+    .rule-lbl { color: var(--muted); width: 200px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rule-track { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 3px; height: 6px; overflow: hidden; }
+    .rule-fill  { height: 100%; border-radius: 3px; transition: width .4s; }
+    .rule-ct    { color: var(--dim); min-width: 24px; text-align: right; }
+
+    /* ── Chart ── */
+    .chart-wrap { position: relative; height: 160px; margin-bottom: 10px; }
+    .chart-legend { display: flex; gap: 18px; font-size: 10px; color: var(--muted); }
+    .chart-legend span { display: flex; align-items: center; gap: 5px; }
+    .leg-sq { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+    /* ── Category pills ── */
+    .cat-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 11px; }
+    .cat-row:last-child { border-bottom: none; }
+    .cat-name { color: var(--muted); }
+    .cat-bar-wrap { flex: 1; margin: 0 14px; background: var(--bg); border-radius: 3px; height: 5px; border: 1px solid var(--border); overflow: hidden; }
+    .cat-bar { height: 100%; border-radius: 3px; }
+    .cat-ct { color: var(--text); min-width: 24px; text-align: right; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+      .row2, .row3 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .metrics { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="logo">
+      <div class="pulse"></div>
+      <div>
+        <div class="logo-text">PHISH<span>GUARD</span></div>
+        <div class="logo-sub">SOC ANALYST DASHBOARD</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span class="chip chip-btn" onclick="pollHistory()" title="Sync now">&#8635; SYNC</span>
+      <span class="chip" id="be-status">CHECKING...</span>
+      <span class="chip">ENGINE v1.0</span>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="met">
+      <div class="met-lbl">Total scans</div>
+      <div class="met-val" id="m-total">—</div>
+      <div class="met-sub">all sources</div>
+    </div>
+    <div class="met met-red">
+      <div class="met-lbl">Malicious</div>
+      <div class="met-val" id="m-mal">—</div>
+      <div class="met-sub" id="m-rate">— threat rate</div>
+    </div>
+    <div class="met met-green">
+      <div class="met-lbl">Clean</div>
+      <div class="met-val" id="m-clean">—</div>
+      <div class="met-sub">safe URLs</div>
+    </div>
+    <div class="met met-amber">
+      <div class="met-lbl">CTI flags</div>
+      <div class="met-val" id="m-cti">—</div>
+      <div class="met-sub">VT + URLhaus hits</div>
+    </div>
+    <div class="met met-cyan">
+      <div class="met-lbl">Avg confidence</div>
+      <div class="met-val" id="m-conf">—</div>
+      <div class="met-sub">model certainty</div>
+    </div>
+  </div>
+
+  <!-- Active scan -->
+  <div class="scan-wrap">
+    <div class="panel-title" style="margin-bottom:12px;">Active scan — dashboard</div>
+    <div class="scan-row">
+      <input class="scan-field" id="url-in" type="text" placeholder="https://target-domain.com/path?query=value" autocomplete="off">
+      <button class="scan-btn" id="scan-btn">&#9654; SCAN URL</button>
+    </div>
+    <div class="result-box" id="result-box">
+      <div class="res-top">
+        <div>
+          <div style="font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;">VERDICT</div>
+          <div class="res-verdict" id="r-verdict">—</div>
+        </div>
+        <div>
+          <div class="res-conf-lbl">CONFIDENCE</div>
+          <div class="res-conf-val" id="r-conf">—</div>
+        </div>
+      </div>
+      <div class="res-grid">
+        <div class="res-item"><div class="res-item-lbl">CATEGORY</div><div class="res-item-val" id="r-cat">—</div></div>
+        <div class="res-item"><div class="res-item-lbl">DOMAIN</div><div class="res-item-val" id="r-domain">—</div></div>
+        <div class="res-item"><div class="res-item-lbl">REGISTRAR</div><div class="res-item-val" id="r-reg">—</div></div>
+        <div class="res-item"><div class="res-item-lbl">VIRUSTOTAL</div><div class="res-item-val" id="r-vt">—</div></div>
+        <div class="res-item"><div class="res-item-lbl">URLHAUS</div><div class="res-item-val" id="r-uh">—</div></div>
+        <div class="res-item"><div class="res-item-lbl">SOURCE</div><div class="res-item-val" style="color:var(--cyan)">DASHBOARD</div></div>
+      </div>
+      <div class="res-rule" id="r-rule">—</div>
+    </div>
+  </div>
+
+  <!-- History + chart -->
+  <div class="row2">
+    <div class="panel">
+      <div class="panel-hdr">
+        <span class="panel-title">Scan history — all sources</span>
+        <button class="panel-action" id="export-btn">&#8595; EXPORT CSV</button>
+      </div>
+      <div id="hist-list"><div class="hist-empty">Polling backend for scans...</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hdr"><span class="panel-title">Risk distribution</span></div>
+      <div class="chart-wrap">
+        <canvas id="distChart" role="img" aria-label="Bar chart of clean vs malicious scan results">Clean vs malicious URL scans.</canvas>
+      </div>
+      <div class="chart-legend">
+        <span><span class="leg-sq" style="background:var(--green)"></span>Clean</span>
+        <span><span class="leg-sq" style="background:var(--red)"></span>Malicious</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rule bars + categories -->
+  <div class="row2">
+    <div class="panel">
+      <div class="panel-hdr"><span class="panel-title">Rule engine triggers</span></div>
+      <div id="rule-bars"><div class="hist-empty">No data yet</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hdr"><span class="panel-title">Threat categories</span></div>
+      <div id="cat-bars"><div class="hist-empty">No data yet</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+  const API      = 'http://localhost:8000/api/v1/analyze';
+  const HIST_API = 'http://localhost:8000/api/v1/history';
+
+  let allHistory = [];
+  let distChart  = null;
+
+  /* ── Helpers ── */
+  function ts() {
+    const d = new Date();
+    return [d.getHours(), d.getMinutes(), d.getSeconds()]
+      .map(n => String(n).padStart(2, '0')).join(':');
+  }
+
+  function stats(hist) {
+    const total = hist.length;
+    const mal   = hist.filter(h => h.verdict === 'MALICIOUS').length;
+    const clean = total - mal;
+    const cti   = hist.filter(h => h.cti_flagged).length;
+    const confs = hist.map(h => parseFloat(h.conf) || 0);
+    const avg   = confs.length ? Math.round(confs.reduce((a, b) => a + b, 0) / confs.length) : 0;
+    return { total, mal, clean, cti, avg };
+  }
+
+  /* ── Metrics ── */
+  function updateMetrics(hist) {
+    const s = stats(hist);
+    document.getElementById('m-total').textContent = s.total || '0';
+    document.getElementById('m-mal').textContent   = s.mal   || '0';
+    document.getElementById('m-clean').textContent = s.clean || '0';
+    document.getElementById('m-cti').textContent   = s.cti   || '0';
+    document.getElementById('m-conf').textContent  = s.avg   ? s.avg + '%' : '—';
+    document.getElementById('m-rate').textContent  = s.total
+      ? Math.round(s.mal / s.total * 100) + '% threat rate'
+      : '— threat rate';
+  }
+
+  /* ── History list ── */
+  function renderHistory(hist) {
+    const el = document.getElementById('hist-list');
+    if (!hist.length) {
+      el.innerHTML = '<div class="hist-empty">No scans yet — use the extension or scan above</div>';
+      return;
+    }
+    el.innerHTML = hist.slice(0, 15).map(h => {
+      const mal    = h.verdict === 'MALICIOUS';
+      const isExt  = h.source  === 'extension';
+      return `<div class="hist-row">
+        <div class="hist-dot" style="background:${mal ? 'var(--red)' : 'var(--green)'}"></div>
+        <div class="hist-url" title="${h.url}">${h.url}</div>
+        <span class="src-tag ${isExt ? 'src-ext' : 'src-dash'}">${isExt ? 'EXT' : 'DASH'}</span>
+        <span class="verdict-tag ${mal ? 'v-mal' : 'v-ben'}">${h.verdict}</span>
+        <span class="hist-conf">${h.conf}</span>
+        <span class="hist-time">${h.time || ''}</span>
+      </div>`;
+    }).join('');
+  }
+
+  /* ── Rule bars ── */
+  const RULE_COLORS = {
+    '[RULE: Raw IP Address exposed]':               'var(--red)',
+    '[RULE: Risky TLD + Hyphens]':                  'var(--red)',
+    '[RULE: Keyword Stuffing on Unknown Domain]':   'var(--amber)',
+    '[RULE: Clean Top 1M Root Domain]':             'var(--green)',
+    '[ML Prediction]':                              'var(--cyan)',
+  };
+
+  function renderRuleBars(hist) {
+    const counts = {};
+    hist.forEach(h => { if (h.rule) counts[h.rule] = (counts[h.rule] || 0) + 1; });
+    const el = document.getElementById('rule-bars');
+    if (!Object.keys(counts).length) { el.innerHTML = '<div class="hist-empty">No data yet</div>'; return; }
+    const max = Math.max(...Object.values(counts));
+    el.innerHTML = Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([rule, ct]) => `<div class="rule-row">
+        <div class="rule-lbl" title="${rule}">${rule}</div>
+        <div class="rule-track"><div class="rule-fill" style="width:${Math.round(ct/max*100)}%;background:${RULE_COLORS[rule] || 'var(--cyan)'}"></div></div>
+        <div class="rule-ct">${ct}</div>
+      </div>`).join('');
+  }
+
+  /* ── Category bars ── */
+  function renderCatBars(hist) {
+    const counts = {};
+    hist.forEach(h => { const c = h.cat || 'unknown'; counts[c] = (counts[c] || 0) + 1; });
+    const el = document.getElementById('cat-bars');
+    if (!Object.keys(counts).length) { el.innerHTML = '<div class="hist-empty">No data yet</div>'; return; }
+    const max = Math.max(...Object.values(counts));
+    const CAT_COLORS = { benign:'var(--green)', phishing:'var(--red)', malware:'var(--amber)', unknown:'var(--muted)' };
+    el.innerHTML = Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([cat, ct]) => `<div class="cat-row">
+        <div class="cat-name">${cat}</div>
+        <div class="cat-bar-wrap"><div class="cat-bar" style="width:${Math.round(ct/max*100)}%;background:${CAT_COLORS[cat]||'var(--cyan)'}"></div></div>
+        <div class="cat-ct">${ct}</div>
+      </div>`).join('');
+  }
+
+  /* ── Distribution chart ── */
+  function renderChart(hist) {
+    const s = stats(hist);
+    if (!distChart) {
+      distChart = new Chart(document.getElementById('distChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Clean', 'Malicious'],
+          datasets: [{
+            data: [s.clean, s.mal],
+            backgroundColor: ['#22c55e', '#ef4444'],
+            borderRadius: 5,
+            barPercentage: 0.55,
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#4a6080', font: { size: 11, family: 'JetBrains Mono' } } },
+            y: { grid: { color: '#1a2540' }, ticks: { color: '#4a6080', font: { size: 11, family: 'JetBrains Mono' }, stepSize: 1 } }
+          }
+        }
+      });
+    } else {
+      distChart.data.datasets[0].data = [s.clean, s.mal];
+      distChart.update();
+    }
+  }
+
+  /* ── Poll /api/v1/history ── */
+  async function pollHistory() {
+    try {
+      const res  = await fetch(HIST_API);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      allHistory = data.history || [];
+      document.getElementById('be-status').className     = 'chip chip-live';
+      document.getElementById('be-status').textContent   = '● BACKEND LIVE';
+      updateMetrics(allHistory);
+      renderHistory(allHistory);
+      renderRuleBars(allHistory);
+      renderCatBars(allHistory);
+      renderChart(allHistory);
+    } catch (e) {
+      document.getElementById('be-status').className   = 'chip chip-dead';
+      document.getElementById('be-status').textContent = '● BACKEND OFFLINE';
+    }
+  }
+
+  /* ── Push a new entry locally (dashboard scans) ── */
+  function pushLocal(entry) {
+    allHistory.unshift(entry);
+    updateMetrics(allHistory);
+    renderHistory(allHistory);
+    renderRuleBars(allHistory);
+    renderCatBars(allHistory);
+    renderChart(allHistory);
+  }
+
+  /* ── Scan button ── */
+  document.getElementById('scan-btn').addEventListener('click', async () => {
+    const url = document.getElementById('url-in').value.trim();
+    if (!url) { document.getElementById('url-in').focus(); return; }
+    const btn = document.getElementById('scan-btn');
+    btn.textContent = 'ANALYZING...';
+    btn.disabled = true;
+
+    try {
+      const res  = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, source: 'dashboard' })
+      });
+      const d    = await res.json();
+      const isMal = d.status === 'MALICIOUS';
+      const raw   = d.confidence_score;
+      const abs   = isMal ? raw : (1 - raw);
+      const confStr = (abs * 100).toFixed(1) + '%';
+
+      /* result panel */
+      const box = document.getElementById('result-box');
+      box.style.display = 'block';
+      box.className = 'result-box ' + (isMal ? 'mal' : 'ben');
+
+      const vEl = document.getElementById('r-verdict');
+      vEl.textContent = d.status;
+      vEl.className   = 'res-verdict ' + (isMal ? 'mal' : 'ben');
+
+      document.getElementById('r-conf').textContent   = confStr;
+      document.getElementById('r-cat').textContent    = d.threat_category === 'benign' ? 'clean' : d.threat_category;
+      document.getElementById('r-domain').textContent = d.forensics.domain || '—';
+      document.getElementById('r-reg').textContent    = d.forensics.whois_data.registrar || 'Unknown';
+      document.getElementById('r-vt').textContent     = d.threat_intelligence.virustotal.malicious_votes + ' flags';
+      document.getElementById('r-uh').textContent     = d.threat_intelligence.urlhaus.listed ? 'BLACKLISTED' : 'Clean';
+      document.getElementById('r-rule').textContent   = d.decision_engine;
+
+      pushLocal({
+        url,
+        verdict:     d.status,
+        conf:        confStr,
+        source:      'dashboard',
+        rule:        d.decision_engine,
+        cat:         d.threat_category,
+        cti_flagged: d.threat_intelligence.urlhaus.listed || d.threat_intelligence.virustotal.malicious_votes > 0,
+        time:        ts(),
+        domain:      d.forensics.domain,
+      });
+
+    } catch (e) {
+      document.getElementById('be-status').className   = 'chip chip-dead';
+      document.getElementById('be-status').textContent = '● BACKEND OFFLINE';
+      alert('Cannot reach backend at localhost:8000. Is uvicorn running?');
+    } finally {
+      btn.textContent = '&#9654; SCAN URL';
+      btn.disabled = false;
+    }
+  });
+
+  /* ── Export CSV ── */
+  document.getElementById('export-btn').addEventListener('click', () => {
+    if (!allHistory.length) return;
+    const rows = [
+      'URL,Verdict,Confidence,Source,Category,Domain,Rule,CTI Flagged,Time',
+      ...allHistory.map(h =>
+        `"${h.url}",${h.verdict},${h.conf},${h.source || '—'},${h.cat || '—'},"${h.domain || '—'}","${h.rule || '—'}",${h.cti_flagged ? 'yes' : 'no'},${h.time || '—'}`
+      )
+    ].join('\n');
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows);
+    a.download = 'phishguard_ioc_' + Date.now() + '.csv';
+    a.click();
+  });
+
+  /* ── Enter key on scan field ── */
+  document.getElementById('url-in').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('scan-btn').click();
+  });
+
+  /* ── Boot ── */
+  pollHistory();
+  setInterval(pollHistory, 5000);
+</script>
+</body>
+</html>
